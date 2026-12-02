@@ -1,10 +1,10 @@
-name: Gerar APK - Contas a Dois
+name: Gerar APK - Contas a Dois v4.5
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'Contas_a_Dois_Android_Projeto_v1_5.zip'
+      - 'Contas_a_Dois_Android_v4_5.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -35,15 +35,42 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extrair projeto
-        run: unzip -q Contas_a_Dois_Android_Projeto_v1_5.zip
+        run: |
+          rm -rf projeto_extraido
+          mkdir projeto_extraido
+          unzip -q Contas_a_Dois_Android_v4_5.zip -d projeto_extraido
+
+      - name: Localizar projeto Android
+        id: localizar
+        run: |
+          PROJECT_DIR=$(find projeto_extraido -type f -name settings.gradle -printf '%h\n' | head -1)
+          if [ -z "$PROJECT_DIR" ]; then
+            PROJECT_DIR=$(find projeto_extraido -type f -name settings.gradle.kts -printf '%h\n' | head -1)
+          fi
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERRO: Projeto Android não encontrado."
+            exit 1
+          fi
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Compilar APK
-        working-directory: contas_a_dois_android
-        run: gradle assembleDebug
+        run: |
+          cd "${{ steps.localizar.outputs.project_dir }}"
+          gradle assembleDebug
+
+      - name: Localizar APK
+        id: apk
+        run: |
+          APK_PATH=$(find projeto_extraido -type f -name "*debug*.apk" | head -1)
+          if [ -z "$APK_PATH" ]; then
+            echo "ERRO: APK não encontrado."
+            exit 1
+          fi
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Contas-a-Dois-APK-v1.5
-          path: contas_a_dois_android/app/build/outputs/apk/debug/app-debug.apk
+          name: Contas-a-Dois-APK-v4.5
+          path: ${{ steps.apk.outputs.apk_path }}
           if-no-files-found: error
